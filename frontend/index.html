@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Invoice X-Ray · Local</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --border: #2a2a32;
+    --accent: #f0e040;
+    --accent2: #ff5c5c;
+    --accent3: #5cffb0;
+    --text: #e8e8ec;
+    --muted: #6b6b7a;
+    --card: #1c1c22;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 2rem 1.5rem;
+    max-width: 860px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .logo-mark {
+    width: 44px; height: 44px;
+    background: var(--accent);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    color: #000;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  h1 { font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-left: auto;
+    text-align: right;
+    line-height: 1.5;
+  }
+
+  /* STATUS BAR */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-dot.ok { background: var(--accent3); }
+  .status-dot.error { background: var(--accent2); }
+  .status-dot.checking { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  #status-text { color: var(--muted); }
+  #model-badge {
+    margin-left: auto;
+    padding: 0.15rem 0.5rem;
+    background: rgba(240,224,64,0.1);
+    color: var(--accent);
+    border-radius: 4px;
+    font-size: 0.62rem;
+  }
+
+  /* DROP ZONE */
+  #drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+    position: relative;
+  }
+
+  #drop-zone:hover, #drop-zone.dragover { border-color: var(--accent); background: #1e1e24; }
+  #drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon { font-size: 3rem; margin-bottom: 1rem; }
+  .drop-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 0.4rem; }
+  .drop-sub { font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--muted); }
+
+  .file-selected { margin-top: 1rem; font-family: 'Space Mono', monospace; font-size: 0.75rem; color: var(--accent3); }
+
+  #analyze-btn {
+    display: none;
+    margin-top: 1.5rem;
+    width: 100%;
+    padding: 1rem;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  #analyze-btn:hover { opacity: 0.85; }
+  #analyze-btn:active { transform: scale(0.98); }
+  #analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* LOADER */
+  #loader { display: none; text-align: center; padding: 3rem 0; }
+  .loader-bar { height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 1.5rem; }
+  .loader-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 3px; animation: loading 3s ease-in-out infinite; }
+  @keyframes loading { 0% { width: 0%; } 60% { width: 80%; } 100% { width: 95%; } }
+  .loader-text { font-family: 'Space Mono', monospace; font-size: 0.78rem; color: var(--muted); animation: pulse 1.5s ease-in-out infinite; }
+
+  /* ERROR */
+  #error-msg { display: none; margin-top: 1rem; padding: 1rem; background: rgba(255,92,92,0.1); border: 1px solid rgba(255,92,92,0.3); border-radius: 8px; font-family: 'Space Mono', monospace; font-size: 0.75rem; color: var(--accent2); line-height: 1.6; }
+
+  /* RESULTS */
+  #results { display: none; margin-top: 2rem; }
+
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+  .results-title { font-family: 'Space Mono', monospace; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+  #reset-btn { font-family: 'Space Mono', monospace; font-size: 0.7rem; padding: 0.4rem 0.9rem; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+  #reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .total-card { background: var(--accent); color: #000; border-radius: 12px; padding: 1.5rem 2rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+  .total-label { font-family: 'Space Mono', monospace; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+  .total-amount { font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: -0.03em; }
+  .total-due-date { font-family: 'Space Mono', monospace; font-size: 0.7rem; opacity: 0.7; }
+
+  .section { margin-bottom: 1.5rem; }
+  .section-title { font-family: 'Space Mono', monospace; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.5rem; }
+
+  .badge { padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.6rem; font-weight: 700; }
+  .badge-warn { background: rgba(255,92,92,0.15); color: var(--accent2); }
+  .badge-info { background: rgba(240,224,64,0.1); color: var(--accent); }
+
+  .charge-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 0.6rem; display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; transition: border-color 0.2s; }
+  .charge-item:hover { border-color: #3a3a48; }
+  .charge-item.suspicious { border-color: rgba(255,92,92,0.4); background: rgba(255,92,92,0.05); }
+  .charge-item.unknown { border-color: rgba(255,160,60,0.4); background: rgba(255,160,60,0.04); }
+  .charge-name { font-weight: 700; font-size: 0.9rem; grid-column: 1; grid-row: 1; }
+  .charge-amount { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 0.95rem; grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
+  .charge-amount.negative { color: var(--accent3); }
+  .charge-amount.flagged { color: var(--accent2); }
+  .charge-desc { font-family: 'Space Mono', monospace; font-size: 0.68rem; color: var(--muted); grid-column: 1 / -1; grid-row: 2; line-height: 1.5; }
+  .charge-flag { grid-column: 1 / -1; grid-row: 3; font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--accent2); display: flex; align-items: flex-start; gap: 0.3rem; margin-top: 0.2rem; line-height: 1.5; }
+
+  .summary-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem 1.5rem; font-family: 'Space Mono', monospace; font-size: 0.75rem; line-height: 1.8; white-space: pre-wrap; }
+
+  .categories-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+  .cat-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .cat-name { font-size: 0.75rem; font-weight: 700; margin-bottom: 0.3rem; text-transform: capitalize; }
+  .cat-amount { font-family: 'Space Mono', monospace; font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .cat-count { font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); margin-top: 0.2rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">X✕</div>
+  <div><h1>Invoice <span>X-Ray</span></h1></div>
+  <div class="subtitle">100% local · No cloud · EN / ES</div>
+</header>
+
+<div id="status-bar">
+  <div class="status-dot checking" id="status-dot"></div>
+  <span id="status-text">Connecting to Ollama...</span>
+  <span id="model-badge" style="display:none"></span>
+</div>
+
+<div id="drop-zone">
+  <input type="file" id="file-input" accept=".pdf" />
+  <div class="drop-icon">📄</div>
+  <div class="drop-title">Drop your credit card bill here</div>
+  <div class="drop-sub">PDF · English or Spanish · Processed 100% locally</div>
+</div>
+
+<div id="file-selected-label" class="file-selected" style="display:none"></div>
+<button id="analyze-btn">⚡ ANALYZE INVOICE</button>
+<div id="error-msg"></div>
+
+<div id="loader">
+  <div class="loader-bar"><div class="loader-fill"></div></div>
+  <div class="loader-text" id="loader-text">Extracting text from PDF...</div>
+</div>
+
+<div id="results"></div>
+
+<script>
+const API_BASE = "http://localhost:8000";
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const analyzeBtn = document.getElementById('analyze-btn');
+const loader = document.getElementById('loader');
+const loaderText = document.getElementById('loader-text');
+const results = document.getElementById('results');
+const errorMsg = document.getElementById('error-msg');
+const fileLabel = document.getElementById('file-selected-label');
+const statusDot = document.getElementById('status-dot');
+const statusText = document.getElementById('status-text');
+const modelBadge = document.getElementById('model-badge');
+
+let selectedFile = null;
+
+// Check backend health on load
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API_BASE}/health`);
+    const data = await r.json();
+    if (data.ollama === 'connected') {
+      statusDot.className = 'status-dot ok';
+      statusText.textContent = 'Ollama connected · Ready';
+    } else {
+      statusDot.className = 'status-dot error';
+      statusText.textContent = 'Ollama not running — start it with: ollama serve';
+    }
+
+    const cfg = await fetch(`${API_BASE}/config`);
+    const cfgData = await cfg.json();
+    modelBadge.style.display = 'block';
+    modelBadge.textContent = '🤖 ' + cfgData.model;
+  } catch {
+    statusDot.className = 'status-dot error';
+    statusText.textContent = 'Backend offline — run: uvicorn main:app --reload';
+  }
+}
+
+checkHealth();
+
+fileInput.addEventListener('change', e => { if (e.target.files[0]) selectFile(e.target.files[0]); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+
+function selectFile(file) {
+  if (!file.name.endsWith('.pdf')) { showError('Please upload a PDF file.'); return; }
+  selectedFile = file;
+  fileLabel.style.display = 'block';
+  fileLabel.textContent = `✓ ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+  analyzeBtn.style.display = 'block';
+  hideError();
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  analyzeBtn.disabled = true;
+  loader.style.display = 'block';
+  results.style.display = 'none';
+  hideError();
+
+  const messages = [
+    'Extracting text from PDF...',
+    'Sending to local LLM...',
+    'Analyzing charges...',
+    'Building your breakdown...'
+  ];
+  let msgIdx = 0;
+  const msgInterval = setInterval(() => {
+    msgIdx = (msgIdx + 1) % messages.length;
+    loaderText.textContent = messages[msgIdx];
+  }, 3000);
+
+  try {
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    const response = await fetch(`${API_BASE}/analyze`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || `Server error ${response.status}`);
+    }
+
+    const invoice = await response.json();
+    renderResults(invoice);
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    clearInterval(msgInterval);
+    loader.style.display = 'none';
+    analyzeBtn.disabled = false;
+  }
+});
+
+function renderResults(inv) {
+  const fmt = n => {
+    if (n == null) return '—';
+    const abs = Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (n < 0 ? '-' : '') + (inv.currency || '$') + ' ' + abs;
+  };
+
+  const flagged = (inv.charges || []).filter(c => c.status !== 'normal');
+
+  let html = `
+    <div class="results-header">
+      <div class="results-title">📊 Invoice Analysis Complete</div>
+      <button id="reset-btn" onclick="resetApp()">↩ New Invoice</button>
+    </div>
+
+    <div class="total-card">
+      <div>
+        <div class="total-label">💳 Total Due</div>
+        ${inv.billing_period ? `<div class="total-due-date">Period: ${inv.billing_period}</div>` : ''}
+        ${inv.due_date ? `<div class="total-due-date">Due: ${inv.due_date}</div>` : ''}
+        ${inv.card_last4 ? `<div class="total-due-date">Card ending in ${inv.card_last4}</div>` : ''}
+      </div>
+      <div class="total-amount">${fmt(inv.total_due)}</div>
+    </div>`;
+
+  if (inv.summary) {
+    html += `<div class="section">
+      <div class="section-title">🗒 Summary</div>
+      <div class="summary-box">${inv.summary}</div>
+    </div>`;
+  }
+
+  if (inv.categories && inv.categories.length > 0) {
+    html += `<div class="section">
+      <div class="section-title">📂 By Category</div>
+      <div class="categories-grid">`;
+    inv.categories.forEach(c => {
+      html += `<div class="cat-card">
+        <div class="cat-name">${c.name}</div>
+        <div class="cat-amount">${fmt(c.total)}</div>
+        <div class="cat-count">${c.count} charge${c.count !== 1 ? 's' : ''}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  if (flagged.length > 0) {
+    html += `<div class="section">
+      <div class="section-title">⚠️ Flagged Charges <span class="badge badge-warn">${flagged.length} items</span></div>`;
+    flagged.forEach(c => { html += chargeCard(c, fmt); });
+    html += `</div>`;
+  }
+
+  html += `<div class="section">
+    <div class="section-title">📋 All Charges <span class="badge badge-info">${(inv.charges || []).length} items</span></div>`;
+  (inv.charges || []).forEach(c => { html += chargeCard(c, fmt); });
+  html += `</div>`;
+
+  results.innerHTML = html;
+  results.style.display = 'block';
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function chargeCard(c, fmt) {
+  const cls = c.status === 'suspicious' ? 'suspicious' : c.status === 'unknown' ? 'unknown' : '';
+  const amtCls = c.amount < 0 ? 'negative' : (c.status !== 'normal' ? 'flagged' : '');
+  return `<div class="charge-item ${cls}">
+    <div class="charge-name">${c.name}${c.date ? ` <span style="font-weight:400;color:var(--muted);font-size:0.75rem">· ${c.date}</span>` : ''}</div>
+    <div class="charge-amount ${amtCls}">${fmt(c.amount)}</div>
+    ${c.description ? `<div class="charge-desc">${c.description}</div>` : ''}
+    ${c.flag ? `<div class="charge-flag">⚠️ ${c.flag}</div>` : ''}
+  </div>`;
+}
+
+function showError(msg) { errorMsg.style.display = 'block'; errorMsg.textContent = '⚠ ' + msg; }
+function hideError() { errorMsg.style.display = 'none'; }
+
+function resetApp() {
+  selectedFile = null;
+  fileInput.value = '';
+  fileLabel.style.display = 'none';
+  analyzeBtn.style.display = 'none';
+  results.style.display = 'none';
+  hideError();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
